@@ -1,0 +1,8 @@
+CLAUDE.md
+**/.env
+.claudeignore
+S64_PROJECT_MEMORY.md
+BLOG_PANTRY_v1.md
+
+# Rust build cache (regenerated from source + Cargo.lock; never committed)
+/backend/target/
