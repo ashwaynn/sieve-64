@@ -1,0 +1,6 @@
+//! Sieve 64 backend library crate.
+//!
+//! Holds the core logic so it can be unit-tested without booting the HTTP server.
+//! `main.rs` is a thin binary layered on top of this crate.
+
+pub mod chess_engine;
