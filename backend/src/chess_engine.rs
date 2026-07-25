@@ -11,6 +11,14 @@ use anyhow::{bail, Context};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
+use crate::notation::validate_fen;
+
+/// Number of principal variations (top lines) the engine reports per position.
+const MULTIPV: u32 = 3;
+
+/// Default search depth (plies) per analysis; a configurable default.
+const SEARCH_DEPTH: u32 = 20;
+
 /// A running chess-engine process, ready to receive UCI commands.
 ///
 /// Owning both pipe ends behind `&mut self` methods makes access serialized by
@@ -48,6 +56,7 @@ impl Engine {
             stdout: BufReader::new(stdout),
         };
         engine.handshake().await?;
+        engine.configure().await?;
         Ok(engine)
     }
 
@@ -63,34 +72,76 @@ impl Engine {
         Ok(())
     }
 
-    /// Send `uci` and read lines until the engine replies `uciok`.
+    /// Analyze `fen` and return the engine's raw UCI output lines — the `info`
+    /// lines emitted before `bestmove` (parsing into typed lines comes later).
+    ///
+    /// The FEN is validated first: untrusted input must never reach the engine,
+    /// where a malformed position could hang or crash it.
+    pub async fn analyze(&mut self, fen: &str) -> anyhow::Result<Vec<String>> {
+        if !validate_fen(fen) {
+            bail!("refusing to analyze invalid FEN: {fen}");
+        }
+        self.send(&format!("position fen {fen}")).await?;
+        self.send(&format!("go depth {SEARCH_DEPTH}")).await?;
+        self.read_until("bestmove").await
+    }
+
+    /// Send `uci` and read until the engine replies `uciok`.
     ///
     /// Private: a constructed `Engine` is already handshaked, so callers never
     /// sequence this themselves.
     async fn handshake(&mut self) -> anyhow::Result<()> {
-        self.stdin
-            .write_all(b"uci\n")
-            .await
-            .context("failed to send `uci` to engine")?;
-        self.stdin
-            .flush()
-            .await
-            .context("failed to flush `uci` to engine")?;
+        self.send("uci").await?;
+        self.read_until("uciok").await?;
+        Ok(())
+    }
 
-        let mut line = String::new();
+    /// Configure engine options (MultiPV) and wait for the engine to acknowledge
+    /// via `isready`/`readyok` before any analysis runs.
+    async fn configure(&mut self) -> anyhow::Result<()> {
+        self.send(&format!("setoption name MultiPV value {MULTIPV}"))
+            .await?;
+        self.send("isready").await?;
+        self.read_until("readyok").await?;
+        Ok(())
+    }
+
+    /// Write one UCI command to the engine's stdin, newline-terminated and flushed.
+    /// Callers pass the command without the trailing newline.
+    async fn send(&mut self, command: &str) -> anyhow::Result<()> {
+        self.stdin
+            .write_all(command.as_bytes())
+            .await
+            .with_context(|| format!("failed to send `{command}` to engine"))?;
+        self.stdin.write_all(b"\n").await?;
+        self.stdin.flush().await?;
+        Ok(())
+    }
+
+    /// Read engine output line by line until a line begins with `terminator`,
+    /// returning the (trimmed) lines seen before it — the terminator line itself
+    /// is consumed, not returned.
+    ///
+    /// `read_line` returning `Ok(0)` means EOF (the engine closed stdout / died),
+    /// so we `bail!` rather than loop forever.
+    async fn read_until(&mut self, terminator: &str) -> anyhow::Result<Vec<String>> {
+        let mut lines = Vec::new();
+        let mut buf = String::new();
         loop {
-            line.clear();
+            buf.clear();
             let bytes_read = self
                 .stdout
-                .read_line(&mut line)
+                .read_line(&mut buf)
                 .await
-                .context("failed to read engine output during handshake")?;
+                .context("failed to read engine output")?;
             if bytes_read == 0 {
-                bail!("engine closed stdout before sending `uciok`");
+                bail!("engine closed stdout before sending `{terminator}`");
             }
-            if line.trim() == "uciok" {
-                return Ok(());
+            let line = buf.trim();
+            if line.starts_with(terminator) {
+                return Ok(lines);
             }
+            lines.push(line.to_owned());
         }
     }
 }
