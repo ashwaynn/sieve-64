@@ -4,4 +4,5 @@
 //! `main.rs` is a thin binary layered on top of this crate.
 
 pub mod chess_engine;
+pub mod llm;
 pub mod notation;
