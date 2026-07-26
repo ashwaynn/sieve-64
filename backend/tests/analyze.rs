@@ -24,17 +24,17 @@ async fn analyze_start_position_returns_multipv_lines() {
     let lines = engine
         .analyze("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
         .await
-        .expect("analysis should return engine output");
+        .expect("analysis should return principal variations");
 
-    assert!(!lines.is_empty(), "expected engine `info` lines");
-    // MultiPV=3 was configured at spawn, so the engine reports three principal
-    // variations; a `multipv 3` line confirms both the analysis round-trip and
-    // that the option took effect.
-    assert!(
-        lines.iter().any(|line| line.contains("multipv 3")),
-        "expected a `multipv 3` line, got:\n{}",
-        lines.join("\n")
-    );
+    // MultiPV=3 was configured at spawn, so the start position yields exactly
+    // three ranked lines (proving the round-trip, the config, and aggregation).
+    assert_eq!(lines.len(), 3, "expected 3 principal variations");
+    assert_eq!(lines[0].multipv, 1);
+    assert_eq!(lines[1].multipv, 2);
+    assert_eq!(lines[2].multipv, 3);
+    for line in &lines {
+        assert!(!line.pv.is_empty(), "each line should carry its moves");
+    }
 
     engine
         .shutdown()

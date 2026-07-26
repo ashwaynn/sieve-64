@@ -13,6 +13,8 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 use crate::notation::validate_fen;
 
+pub mod parser;
+
 /// Number of principal variations (top lines) the engine reports per position.
 const MULTIPV: u32 = 3;
 
@@ -72,18 +74,19 @@ impl Engine {
         Ok(())
     }
 
-    /// Analyze `fen` and return the engine's raw UCI output lines — the `info`
-    /// lines emitted before `bestmove` (parsing into typed lines comes later).
+    /// Analyze `fen` and return the engine's principal variations (the top
+    /// `MULTIPV` lines) as typed [`parser::EngineLine`]s, deepest per rank.
     ///
     /// The FEN is validated first: untrusted input must never reach the engine,
     /// where a malformed position could hang or crash it.
-    pub async fn analyze(&mut self, fen: &str) -> anyhow::Result<Vec<String>> {
+    pub async fn analyze(&mut self, fen: &str) -> anyhow::Result<Vec<parser::EngineLine>> {
         if !validate_fen(fen) {
             bail!("refusing to analyze invalid FEN: {fen}");
         }
         self.send(&format!("position fen {fen}")).await?;
         self.send(&format!("go depth {SEARCH_DEPTH}")).await?;
-        self.read_until("bestmove").await
+        let raw = self.read_until("bestmove").await?;
+        Ok(parser::top_lines(&raw))
     }
 
     /// Send `uci` and read until the engine replies `uciok`.
