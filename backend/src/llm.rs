@@ -4,6 +4,8 @@
 //! The `LlmProvider` trait and concrete providers come later; these are the
 //! request/response types they move.
 
+use std::future::Future;
+
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
@@ -43,4 +45,17 @@ pub struct AnalysisResponse {
     pub summary: String,
     pub line_explanations: Vec<String>,
     pub moves: Vec<Vec<String>>,
+}
+
+/// A pluggable LLM backend: turn a structured [`AnalysisRequest`] into a
+/// structured [`AnalysisResponse`].
+///
+/// Concrete providers (a Claude client, a test mock, later Ollama) each implement
+/// this; calling code depends only on the trait, never on which one. The returned
+/// future is `Send` so it can run on the multi-threaded server.
+pub trait LlmProvider {
+    fn analyze(
+        &self,
+        request: AnalysisRequest,
+    ) -> impl Future<Output = anyhow::Result<AnalysisResponse>> + Send;
 }
