@@ -11,7 +11,7 @@ use std::future::Future;
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
-use crate::chess_engine::parser::EngineLine;
+use crate::chess_engine::parser::Score;
 
 /// Input handed to the LLM layer: the position, whose move it is, and the
 /// engine's top lines to be explained.
@@ -22,7 +22,21 @@ use crate::chess_engine::parser::EngineLine;
 pub struct AnalysisRequest {
     pub fen: String,
     pub to_move: Color,
-    pub lines: Vec<EngineLine>,
+    pub lines: Vec<RequestLine>,
+}
+
+/// One engine line in LLM-facing form: the engine's ranking, its evaluation,
+/// and the moves in SAN.
+///
+/// Derived from a parser [`EngineLine`](crate::chess_engine::parser::EngineLine)
+/// in `run_analysis`. The moves are SAN, not UCI — the model reasons and writes
+/// far better in SAN. `depth` is dropped (engine-confidence detail the model
+/// doesn't need) and `multipv` becomes `rank`.
+#[derive(Debug, Clone)]
+pub struct RequestLine {
+    pub rank: u32,          // engine ranking; 1 = best (from multipv)
+    pub score: Score,       // evaluation of the position if this line is played
+    pub moves: Vec<String>, // SAN
 }
 
 /// The raw prose the LLM returns, deserialized from its JSON.
