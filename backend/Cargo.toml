@@ -4,7 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util"] }
+axum = "0.7"          # HTTP server and routing
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "net"] }
 anyhow = "1"
 shakmaty = "0.27"
 serde = { version = "1", features = ["derive"] }
