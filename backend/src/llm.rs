@@ -4,6 +4,8 @@
 //! The `LlmProvider` trait and concrete providers come later; these are the
 //! request/response types they move.
 
+pub mod mock;
+
 use std::future::Future;
 
 use serde::{Deserialize, Serialize};
@@ -47,8 +49,12 @@ pub struct AnalysisResponse {
     pub moves: Vec<Vec<String>>,
 }
 
-/// A pluggable LLM backend: turn a structured [`AnalysisRequest`] into a
-/// structured [`AnalysisResponse`].
+/// A pluggable LLM backend: turn a structured [`AnalysisRequest`] into an
+/// [`LlmExplanation`] — prose only.
+///
+/// Providers return language, never moves. The engine-derived SAN moves are
+/// added downstream (in `run_analysis`), producing the final [`AnalysisResponse`];
+/// this keeps chess logic out of every provider.
 ///
 /// Concrete providers (a Claude client, a test mock, later Ollama) each implement
 /// this; calling code depends only on the trait, never on which one. The returned
@@ -57,5 +63,5 @@ pub trait LlmProvider {
     fn analyze(
         &self,
         request: AnalysisRequest,
-    ) -> impl Future<Output = anyhow::Result<AnalysisResponse>> + Send;
+    ) -> impl Future<Output = anyhow::Result<LlmExplanation>> + Send;
 }
