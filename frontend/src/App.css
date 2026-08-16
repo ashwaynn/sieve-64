@@ -1,184 +1,329 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
+/* ---- Page layout ---- */
+.app {
+  max-width: 1650px;
+  margin: 0 auto;
+  padding: 0 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
+  gap: 0;
   text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
 }
 
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-#next-steps ul {
+.app h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 40px;
+}
+
+.theme-toggle {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+}
+
+.workspace {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+/* Left: a narrow vertical controls strip on the far left, board filling the rest.
+   setup:analysis grow as 5:3, so analysis is ~60% the width of setup. */
+.setup {
+  flex: 3.5 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-sizing: border-box;
+  position: sticky;
+  top: 84px;
+  align-self: flex-start;
+}
+
+.board {
+  flex: 1 1 0;
+  min-width: 0;
+  /* The board is square, so its height equals its width. Cap the width by the
+     viewport height so the whole setup panel fits on screen and stays sticky. */
+  max-width: calc(100vh - 150px);
+}
+
+/* Right: the analysis region. */
+.analysis {
+  flex: 3 1 0;
+  min-width: 0;
+}
+
+.analysis-empty {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.analysis-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.summary {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+}
+
+.summary-header {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+/* Two sub-columns: moves list (wider, for landscape line boxes) and prose. */
+.analysis-cols {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.moves-column {
+  flex: 1.4 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prose-column {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.nav-hint {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+}
+
+/* ---- Lines & moves ---- */
+.line-list {
   list-style: none;
+  margin: 0;
   padding: 0;
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.line {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px 15px;
+}
+
+.line--selected {
+  border-color: var(--accent-border);
+}
+
+.line-header {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0 0 10px;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+}
+
+.prose-column .line-header {
+  cursor: default;
+}
+
+.line-moves {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
 }
 
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
+.move {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 15px;
+  box-sizing: border-box;
+  line-height: 1.5;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
-.ticks {
-  position: relative;
+.move:hover {
+  border-color: var(--accent-border);
+}
+
+.move--current {
+  background: #23b04c;
+  color: #fff;
+  border-color: #23b04c;
+  font-weight: 700;
+  /* Inset ring stays inside the chip, so nothing in the layout can clip it. */
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.line-explanation {
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ---- FEN controls (vertical strip) ---- */
+.fen-controls {
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fen-controls label {
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.fen-input {
   width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  resize: vertical;
+}
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
+.fen-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
+.fen-buttons button {
+  font: inherit;
+  font-size: 15px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.fen-buttons button:hover {
+  border-color: var(--accent);
+}
+
+.analyze-button {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.analyze-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.fen-error,
+.analysis-error {
+  color: #d64545;
+  font-size: 14px;
+}
+
+.analysis-status {
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 1100px) {
+  .workspace {
+    flex-direction: column;
   }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
+  .setup {
+    flex: none;
+    width: 100%;
+    flex-direction: column;
+    position: static;
+  }
+  .fen-controls {
+    flex: none;
+    width: 100%;
+  }
+  .fen-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .fen-buttons button {
+    width: auto;
+  }
+  .analyze-button {
+    margin-left: auto;
+  }
+  .analysis {
+    width: 100%;
+  }
+}
+
+@media (max-width: 680px) {
+  .analysis-cols {
+    flex-direction: column;
+  }
+  .moves-column {
+    flex: none;
+    width: 100%;
   }
 }
