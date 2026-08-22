@@ -5,6 +5,7 @@
 //! request/response types they move.
 
 pub mod mock;
+pub mod prompt;
 
 use std::future::Future;
 
@@ -25,8 +26,8 @@ pub struct AnalysisRequest {
     pub lines: Vec<RequestLine>,
 }
 
-/// One engine line in LLM-facing form: the engine's ranking, its evaluation,
-/// and the moves in SAN.
+/// One line inside an [`AnalysisRequest`] — an engine line in LLM-facing form:
+/// the engine's ranking, its evaluation, and the moves in SAN.
 ///
 /// Derived from a parser [`EngineLine`](crate::chess_engine::parser::EngineLine)
 /// in `run_analysis`. The moves are SAN, not UCI — the model reasons and writes
