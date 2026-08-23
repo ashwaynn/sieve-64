@@ -4,6 +4,7 @@
 //! The `LlmProvider` trait and concrete providers come later; these are the
 //! request/response types they move.
 
+pub mod claude;
 pub mod mock;
 pub mod prompt;
 
