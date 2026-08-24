@@ -56,12 +56,23 @@ struct AnthropicRequest<'a> {
     max_tokens: u32,
     system: &'a str,
     messages: Vec<AnthropicMessage>,
+    thinking: ThinkingConfig,
 }
 
 #[derive(Serialize)]
 struct AnthropicMessage {
     role: &'static str,
     content: String,
+}
+
+/// Extended-thinking control. v1 disables it explicitly (`{"type": "disabled"}`)
+/// so behaviour is identical across models — some (e.g. Opus 5) default it *on*,
+/// which would spend the `max_tokens` budget on reasoning we don't need here (the
+/// engine already did the computing; the model only explains).
+#[derive(Serialize)]
+struct ThinkingConfig {
+    #[serde(rename = "type")]
+    kind: &'static str,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +98,7 @@ impl LlmProvider for ClaudeProvider {
                 role: "user",
                 content: prompt::build_user_prompt(&request),
             }],
+            thinking: ThinkingConfig { kind: "disabled" },
         };
 
         let response = self

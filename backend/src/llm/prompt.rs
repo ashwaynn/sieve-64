@@ -21,6 +21,7 @@ For each line, explain its strategic idea and why it's good or bad: pawn structu
 Write in a coach's voice using standard chess terms. Be concise and concrete — no filler, no restating the move list.
 Respond with only this JSON: {\"summary\": string, \"line_explanations\": string[]}.
 line_explanations has exactly one entry per line given, in the same order.
+Do not include internal or system XML tags in your response.
 Budget: each line explanation 3–5 sentences; summary 3–4 sentences.";
 
 /// Build the per-call user prompt: the position, whose move it is, and the

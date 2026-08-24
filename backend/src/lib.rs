@@ -5,5 +5,6 @@
 
 pub mod analysis;
 pub mod chess_engine;
+pub mod config;
 pub mod llm;
 pub mod notation;
