@@ -5,11 +5,9 @@
 //! serialized with an async mutex, since a single engine can run only one
 //! analysis at a time.
 
-use std::env;
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::Context;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -21,7 +19,8 @@ use tokio::sync::Mutex;
 
 use sieve_64::analysis::run_analysis;
 use sieve_64::chess_engine::Engine;
-use sieve_64::llm::mock::MockProvider;
+use sieve_64::config::Config;
+use sieve_64::llm::claude::ClaudeProvider;
 use sieve_64::llm::AnalysisResponse;
 use sieve_64::notation::validate_fen;
 
@@ -30,6 +29,7 @@ use sieve_64::notation::validate_fen;
 #[derive(Clone)]
 struct AppState {
     engine: Arc<Mutex<Engine>>,
+    provider: Arc<ClaudeProvider>,
 }
 
 /// The request body from the frontend — just the position to analyze.
@@ -40,12 +40,13 @@ struct AnalyzeRequest {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let engine_path = env::var("SIEVE64_ENGINE_PATH")
-        .context("set SIEVE64_ENGINE_PATH to the engine binary")?;
-    let engine = Engine::spawn(Path::new(&engine_path)).await?;
+    let config = Config::from_env()?;
+    let engine = Engine::spawn(Path::new(&config.engine_path)).await?;
+    let provider = ClaudeProvider::new(config.api_key, config.model)?;
 
     let state = AppState {
         engine: Arc::new(Mutex::new(engine)),
+        provider: Arc::new(provider),
     };
 
     let app = Router::new()
@@ -58,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `POST /analyze` — validate the FEN, run the pipeline (mock provider for now),
+/// `POST /analyze` — validate the FEN, run the pipeline (engine + Claude provider),
 /// return the analysis as JSON.
 async fn analyze(
     State(state): State<AppState>,
@@ -71,7 +72,7 @@ async fn analyze(
     }
 
     let mut engine = state.engine.lock().await;
-    let response = run_analysis(&mut engine, &MockProvider, &request.fen).await?;
+    let response = run_analysis(&mut engine, state.provider.as_ref(), &request.fen).await?;
     Ok(Json(response))
 }
 
