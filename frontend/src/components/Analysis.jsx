@@ -5,22 +5,30 @@
 //
 // Moves and line headers are buttons; App owns the navigation state and this
 // component only reflects it (highlight) and reports clicks back up.
+// Put each sentence on its own line: break at whitespace that follows sentence
+// punctuation and precedes a capital letter. This deliberately spares the dots in
+// evals (+0.33), move numbers (1.e4), and abbreviations (e.g.) — none of which
+// have a space + capital right after the dot. Rendered with white-space: pre-line.
+const perSentenceLines = (text) =>
+  text.replace(/(?<=[.!?])\s+(?=[A-Z])/g, '\n\n')
+
 export function Analysis({
   data,
   selectedLine,
   currentMove,
+  toMove,
   onSelectMove,
   onSelectLine,
 }) {
   if (!data) return null
 
-  const { summary, line_explanations, moves } = data
+  const { summary, line_explanations, moves, evals } = data
 
   return (
     <div className="analysis-panel">
       <div className="summary">
         <div className="summary-header">Summary</div>
-        <p>{summary}</p>
+        <p>{perSentenceLines(summary)}</p>
       </div>
 
       <div className="analysis-cols">
@@ -32,13 +40,22 @@ export function Analysis({
                 key={i}
                 className={i === selectedLine ? 'line line--selected' : 'line'}
               >
-                <button
-                  type="button"
-                  className="line-header"
-                  onClick={() => onSelectLine(i)}
-                >
-                  Line {i + 1}
-                </button>
+                <div className="line-top">
+                  <button
+                    type="button"
+                    className="line-header"
+                    onClick={() => onSelectLine(i)}
+                  >
+                    Line {i + 1}
+                  </button>
+                  <span
+                    className={`line-eval line-eval--${
+                      toMove === 'b' ? 'black' : 'white'
+                    }`}
+                  >
+                    {evals[i]}
+                  </span>
+                </div>
                 <div className="line-moves">
                   {moves[i].map((san, j) => {
                     const isCurrent = i === selectedLine && j === currentMove
@@ -61,7 +78,9 @@ export function Analysis({
 
         <div className="prose-column">
           <div className="line-header">Line {selectedLine + 1}</div>
-          <p className="line-explanation">{line_explanations[selectedLine]}</p>
+          <p className="line-explanation">
+            {perSentenceLines(line_explanations[selectedLine])}
+          </p>
         </div>
       </div>
     </div>

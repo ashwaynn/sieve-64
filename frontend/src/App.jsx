@@ -11,6 +11,11 @@ function App() {
   const [position, setPosition] = useState(DEFAULT_POSITION)
   const [fenInput, setFenInput] = useState(DEFAULT_POSITION)
   const [error, setError] = useState(null)
+  // Whether the FEN editor + buttons are collapsed (auto-collapses on analyze).
+  const [controlsCollapsed, setControlsCollapsed] = useState(false)
+  // Seconds elapsed during the current analysis — live feedback that the request
+  // is still working (Claude calls take a few seconds).
+  const [elapsed, setElapsed] = useState(0)
 
   // Theme: a saved choice wins, otherwise start from the OS preference. Once set
   // we stamp [data-theme] on <html> (CSS reads it) and remember it.
@@ -45,6 +50,24 @@ function App() {
     setSelectedLine(0)
     setMoveIndex(-1)
   }, [data])
+
+  // Collapse the position controls once an analysis is underway, keeping focus on
+  // the board and the explanation; the toggle re-expands them.
+  useEffect(() => {
+    if (loading) setControlsCollapsed(true)
+  }, [loading])
+
+  // Tick a seconds counter while an analysis is in flight, reset each time one
+  // starts. A 250ms tick keeps the whole-second display prompt without drift.
+  useEffect(() => {
+    if (!loading) return
+    setElapsed(0)
+    const start = Date.now()
+    const id = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - start) / 1000))
+    }, 250)
+    return () => clearInterval(id)
+  }, [loading])
 
   // Arrow keys step through the selected line. Ignored while typing in a field
   // so they still move the text cursor there; clamped to [-1 .. lastMove].
@@ -82,6 +105,27 @@ function App() {
       return analyzedFen
     }
   }, [moveIndex, selectedLine, data, analyzedFen, position])
+
+  // Orientation follows the base position's side to move: a Black-to-move position
+  // is shown from Black's perspective. Fixed to the base position, so it doesn't
+  // flip on every ply while navigating a line.
+  const boardOrientation = useMemo(() => {
+    try {
+      return new Chess(position).turn() === 'b' ? 'black' : 'white'
+    } catch {
+      return 'white'
+    }
+  }, [position])
+
+  // The side to move in the analyzed position — colors each line's eval pill.
+  const analyzedTurn = useMemo(() => {
+    if (!analyzedFen) return 'w'
+    try {
+      return new Chess(analyzedFen).turn()
+    } catch {
+      return 'w'
+    }
+  }, [analyzedFen])
 
   // Click a move chip: select its line and step the board to that move.
   const selectMove = (lineIndex, moveIdx) => {
@@ -133,8 +177,25 @@ function App() {
 
       <div className="workspace">
         <div className="setup">
-          <div className="fen-controls">
-            <label htmlFor="fen">Position (FEN)</label>
+          <div
+            className={`fen-controls${controlsCollapsed ? ' collapsed' : ''}`}
+          >
+            <div className="fen-controls-head">
+              <label htmlFor="fen">Position (FEN)</label>
+              <button
+                type="button"
+                className="collapse-toggle"
+                onClick={() => setControlsCollapsed((c) => !c)}
+                aria-expanded={!controlsCollapsed}
+                aria-label={
+                  controlsCollapsed
+                    ? 'Expand position controls'
+                    : 'Collapse position controls'
+                }
+              >
+                {controlsCollapsed ? '❯' : '❮'}
+              </button>
+            </div>
             <textarea
               id="fen"
               className="fen-input"
@@ -171,6 +232,7 @@ function App() {
               options={{
                 id: 'sieve64-board',
                 position: boardFen,
+                boardOrientation,
                 allowDragging: false,
                 animationDurationInMs: 220,
               }}
@@ -179,7 +241,11 @@ function App() {
         </div>
 
         <div className="analysis" aria-live="polite">
-          {loading && <p className="analysis-status">Analyzing position…</p>}
+          {loading && (
+            <p className="analysis-status">
+              Analyzing position… <span className="elapsed">{elapsed}s</span>
+            </p>
+          )}
           {analysisError && (
             <p className="analysis-error" role="alert">
               {analysisError}
@@ -196,6 +262,7 @@ function App() {
               data={data}
               selectedLine={selectedLine}
               currentMove={moveIndex}
+              toMove={analyzedTurn}
               onSelectMove={selectMove}
               onSelectLine={selectLine}
             />
