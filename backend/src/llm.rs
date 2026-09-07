@@ -53,15 +53,18 @@ pub struct LlmExplanation {
 }
 
 /// The final analysis sent to the frontend: the LLM's prose combined with
-/// engine-derived SAN moves.
+/// engine-derived SAN moves and evaluations.
 ///
-/// The collections are indexed in parallel by line — `line_explanations[i]` and
-/// `moves[i]` describe the same line. `moves` is a list of lines, each a list of
-/// SAN moves (outer index = line, inner index = move).
+/// The collections are indexed in parallel by line — `line_explanations[i]`,
+/// `evals[i]`, and `moves[i]` describe the same line. `evals` are display strings
+/// already normalized to White's perspective (e.g. `+0.33`, `White M5`). `moves`
+/// is a list of lines, each a list of SAN moves (outer index = line, inner index
+/// = move).
 #[derive(Debug, Serialize)]
 pub struct AnalysisResponse {
     pub summary: String,
     pub line_explanations: Vec<String>,
+    pub evals: Vec<String>,
     pub moves: Vec<Vec<String>>,
 }
 

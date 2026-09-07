@@ -6,6 +6,7 @@
 //! `notation`) and no transport concerns (an HTTP handler calls this) — only the
 //! orchestration that ties the two halves together.
 
+use crate::chess_engine::parser::Score;
 use crate::chess_engine::Engine;
 use crate::llm::{AnalysisRequest, AnalysisResponse, LlmProvider, RequestLine};
 use crate::notation::{pv_to_san, side_to_move};
@@ -56,9 +57,27 @@ pub async fn run_analysis(
         );
     }
 
+    // Each line's eval as a compact, White-POV display tag for the frontend.
+    let evals: Vec<String> = lines
+        .iter()
+        .map(|line| eval_tag(line.score, to_move.is_white()))
+        .collect();
+
     Ok(AnalysisResponse {
         summary: explanation.summary,
         line_explanations: explanation.line_explanations,
+        evals,
         moves,
     })
+}
+
+/// Format an engine score as a compact tag for the frontend, normalized to
+/// White's perspective: centipawns as signed pawns (`+0.33`), a forced mate as
+/// the delivering side plus the move count (`White M5` / `Black M5`).
+fn eval_tag(score: Score, white_to_move: bool) -> String {
+    match score.white_pov(white_to_move) {
+        Score::Centipawns(cp) => format!("{:+.2}", f64::from(cp) / 100.0),
+        Score::Mate(n) if n >= 0 => format!("White M{n}"),
+        Score::Mate(n) => format!("Black M{}", -n),
+    }
 }

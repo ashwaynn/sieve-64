@@ -51,20 +51,13 @@ fn color_name(color: Color) -> &'static str {
 /// White is better. Centipawns become signed pawns (`+0.35`); a mate is stated
 /// outright as who delivers it, so the model never misreads its direction.
 fn format_score(score: Score, to_move: Color) -> String {
-    let perspective = if to_move.is_white() { 1 } else { -1 };
-    match score {
+    match score.white_pov(to_move.is_white()) {
         Score::Centipawns(cp) => {
-            let pawns = f64::from(cp * perspective) / 100.0;
+            let pawns = f64::from(cp) / 100.0;
             format!("{pawns:+.2}")
         }
-        Score::Mate(n) => {
-            let n = n * perspective;
-            if n >= 0 {
-                format!("White delivers checkmate in {n}")
-            } else {
-                format!("Black delivers checkmate in {}", -n)
-            }
-        }
+        Score::Mate(n) if n >= 0 => format!("White delivers checkmate in {n}"),
+        Score::Mate(n) => format!("Black delivers checkmate in {}", -n),
     }
 }
 

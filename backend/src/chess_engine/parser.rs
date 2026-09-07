@@ -27,6 +27,24 @@ pub enum Score {
     Mate(i32),
 }
 
+impl Score {
+    /// Re-express this score from White's perspective.
+    ///
+    /// The engine reports scores relative to the side to move (positive = good for
+    /// the mover). Flipping the sign when Black is to move makes `+` always mean
+    /// "White is better" — the convention the prompt and the UI both display.
+    pub fn white_pov(self, white_to_move: bool) -> Score {
+        if white_to_move {
+            self
+        } else {
+            match self {
+                Score::Centipawns(cp) => Score::Centipawns(-cp),
+                Score::Mate(n) => Score::Mate(-n),
+            }
+        }
+    }
+}
+
 /// Parse one UCI `info` line into an [`EngineLine`], or `None` if the line is not
 /// a principal-variation line (e.g. `info string …`, `info … currmove …` with no
 /// `pv`, or `bestmove …`).
@@ -131,6 +149,16 @@ mod tests {
         let line = "info depth 10 multipv 1 score mate -3 pv e1e2";
         let parsed = parse_info_line(line).expect("should parse");
         assert_eq!(parsed.score, Score::Mate(-3));
+    }
+
+    #[test]
+    fn white_pov_flips_only_for_black_to_move() {
+        // White to move: unchanged.
+        assert_eq!(Score::Centipawns(30).white_pov(true), Score::Centipawns(30));
+        assert_eq!(Score::Mate(5).white_pov(true), Score::Mate(5));
+        // Black to move: sign flips, so `+` always means White is better.
+        assert_eq!(Score::Centipawns(30).white_pov(false), Score::Centipawns(-30));
+        assert_eq!(Score::Mate(5).white_pov(false), Score::Mate(-5));
     }
 
     #[test]
