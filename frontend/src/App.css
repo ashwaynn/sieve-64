@@ -16,7 +16,7 @@
   /* Spacing lives in padding, not margin: a sticky header's bottom margin is a
      transparent gap that scrolling content bleeds through, so the bar looks
      unpinned. Padding is inside the header's own background, keeping it opaque. */
-  padding: 20px 0;
+  padding: 30px 0;
   background: var(--bg);
   display: flex;
   align-items: center;
@@ -72,7 +72,7 @@
   /* Don't let the row stretch the square board box vertically. */
   align-items: flex-start;
   gap: 16px;
-  padding: 16px;
+  padding: 16px 16px 16px 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
   box-sizing: border-box;
@@ -90,10 +90,12 @@
   flex: 0 0 auto;
   min-width: 0;
   aspect-ratio: 1;
-  /* A definite, dynamic-viewport-driven size: as large as fits the height left
-     under the pinned header (so the whole setup panel fits on screen — scroll-free,
-     which landscape windows need), capped by width so it never crowds out the
-     analysis panel. Being definite lets the setup box hug the board. */
+  /* A definite, viewport-height-driven square (height derived via aspect-ratio):
+     as large as fits under the pinned header (scroll-free, which landscape needs),
+     capped by 55vw so it never crowds the analysis panel. A DEFINITE width keeps
+     the board size independent of the surrounding layout, so an error message in
+     the controls strip can't reflow or shrink it — the setup box keeps hugging the
+     board's right edge instead of opening a gap. */
   width: min(calc(100dvh - 160px), 55vw);
 }
 
@@ -233,14 +235,12 @@
 .line-eval--white {
   background: #f3f1ea;
   color: #1a1a20;
-  border-color: rgba(0, 0, 0, 0.28);
-  /* Emboss: a bright top edge, a soft bottom shade, and a small drop shadow to
-     raise the pill; the light text-shadow engraves the number into the ivory. */
+  border-color: rgba(0, 0, 0, 0.22);
+  /* A gentle raise: a soft top edge and a light drop shadow — enough to lift the
+     pill without a heavy embossed look. */
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.18),
-    0 1px 2px rgba(0, 0, 0, 0.22);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
 .line-eval--black {
@@ -251,11 +251,9 @@
      a light page, where the black fill already contrasts. */
   border-color: rgba(255, 255, 255, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 2px 3px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6);
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5);
 }
 
 /* Dark mode: a black drop shadow is invisible on a dark page, so swap the black
@@ -326,6 +324,13 @@
 /* ---- FEN controls (vertical strip) ---- */
 .fen-controls {
   flex: 0 0 200px;
+  /* Hard-lock the strip at 200px so its content can NEVER widen it — and therefore
+     never widen the content-hugging setup box (which would shift the board's right
+     edge off the border and squish the analysis panel). min-width:0 removes the
+     flex auto-minimum floor; max-width caps the ceiling. A long validation error
+     then wraps inside 200px instead of expanding the strip. */
+  min-width: 0;
+  max-width: 200px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -364,7 +369,8 @@
    (label hidden) so the board's flex column reclaims the freed width. */
 .fen-controls.collapsed .fen-input,
 .fen-controls.collapsed .fen-buttons,
-.fen-controls.collapsed .fen-error {
+.fen-controls.collapsed .fen-error,
+.fen-controls.collapsed .fen-info {
   display: none;
 }
 
@@ -395,27 +401,46 @@
   gap: 8px;
 }
 
+/* Raised buttons: a bright solid gradient, a light inner top edge, and an outer
+   drop shadow lift the button off the page; :active presses it back down. */
 .fen-buttons button {
   font: inherit;
   font-size: 19px;
+  font-weight: 600;
   width: 100%;
-  padding: 8px 14px;
-  border: 1px solid var(--accent-border);
+  padding: 9px 14px;
+  border: 1px solid var(--btn-border);
   border-radius: 6px;
-  background: var(--accent-bg);
-  color: var(--text-h);
+  background: linear-gradient(180deg, var(--btn-top), var(--btn-bot));
+  color: var(--btn-text);
+  text-shadow: var(--btn-text-shadow);
   cursor: pointer;
-  transition: border-color 0.2s;
+  box-shadow:
+    inset 0 1px 0 var(--btn-edge),
+    var(--btn-shadow);
+  transition:
+    transform 0.08s,
+    box-shadow 0.15s,
+    filter 0.15s;
 }
 
-.fen-buttons button:hover {
-  border-color: var(--accent);
+.fen-buttons button:not(:disabled):hover {
+  filter: brightness(1.14) saturate(1.05);
 }
 
+.fen-buttons button:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Primary action: same raise/text as the others, just the brighter accent green. */
 .analyze-button {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+  background: linear-gradient(
+    180deg,
+    var(--btn-accent-top),
+    var(--btn-accent-bot)
+  );
+  border-color: var(--btn-accent-border);
 }
 
 .analyze-button:disabled {
@@ -427,6 +452,13 @@
 .analysis-error {
   color: #d64545;
   font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.fen-info {
+  color: var(--info);
+  font-size: 18px;
+  overflow-wrap: anywhere;
 }
 
 .analysis-status {
@@ -456,6 +488,8 @@
     max-height: none;
     overflow: visible;
     position: static;
+    /* Stacked layout centers the board, so restore symmetric padding. */
+    padding: 16px;
   }
   .board {
     width: min(100%, calc(100dvh - 200px));
@@ -463,6 +497,7 @@
   .fen-controls {
     flex: none;
     width: 100%;
+    max-width: none;
   }
   /* In the stacked layout the strip is already full-width; keep it full-width when
      collapsed too (the horizontal width-reclaim only makes sense side-by-side). */

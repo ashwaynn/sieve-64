@@ -1,16 +1,28 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Chessboard } from 'react-chessboard'
-import { Chess, validateFen, DEFAULT_POSITION } from 'chess.js'
+import { Chess, validateFen } from 'chess.js'
 import { useAnalysis } from './hooks/useAnalysis'
 import { Analysis } from './components/Analysis'
 import './App.css'
 
+// Shown until the user loads a position. It is not a legal chess position (no
+// kings), so it renders as an empty board and Analyze stays disabled until a
+// valid FEN is loaded.
+const EMPTY_BOARD = '8/8/8/8/8/8/8/8 w - - 0 1'
+
 function App() {
   // `position` is the board's base FEN (what gets analyzed); `fenInput` is the
   // editable text field. They diverge while typing, re-converge on a good Load.
-  const [position, setPosition] = useState(DEFAULT_POSITION)
-  const [fenInput, setFenInput] = useState(DEFAULT_POSITION)
+  const [position, setPosition] = useState(EMPTY_BOARD)
+  const [fenInput, setFenInput] = useState('')
   const [error, setError] = useState(null)
+  // A non-error, informational note under the FEN box — e.g. loading a FEN that is
+  // already the position on the board.
+  const [info, setInfo] = useState(null)
+  // True only while the position on the board came from a successful load. A failed
+  // (invalid-FEN) load clears it, so Analyze re-disables until a valid position is
+  // loaded again — even though the board still shows the last good position.
+  const [positionReady, setPositionReady] = useState(false)
   // Whether the FEN editor + buttons are collapsed (auto-collapses on analyze).
   const [controlsCollapsed, setControlsCollapsed] = useState(false)
   // Seconds elapsed during the current analysis — live feedback that the request
@@ -145,19 +157,31 @@ function App() {
     if (!result.ok) {
       // Client-side UX check only; the backend re-validates every FEN it receives.
       setError(result.error ?? 'Invalid FEN')
+      setInfo(null)
+      // A bad load makes the still-shown position stale to analyze — re-disable.
+      setPositionReady(false)
+      return
+    }
+    if (fen === position && positionReady) {
+      // Already loaded AND still ready — tell the user rather than silently doing
+      // nothing. If a prior invalid load cleared positionReady, fall through so
+      // re-loading the original good position counts as a fresh load (no note,
+      // Analyze re-enabled) instead of a confusing "already loaded" message.
+      setInfo('This FEN matches the position already loaded.')
+      setError(null)
       return
     }
     setError(null)
+    setInfo(null)
+    setPositionReady(true)
     setMoveIndex(-1)
     setPosition(fen)
   }
 
-  const resetToStart = () => {
-    setFenInput(DEFAULT_POSITION)
-    setPosition(DEFAULT_POSITION)
-    setMoveIndex(-1)
-    setError(null)
-  }
+  // Analyze is meaningful only for a successfully loaded position that hasn't
+  // already been analyzed (analyzedFen holds the last analyzed FEN). A failed load
+  // clears positionReady; a fresh valid load sets it again.
+  const canAnalyze = positionReady && position !== analyzedFen
 
   return (
     <main className="app">
@@ -202,20 +226,32 @@ function App() {
               rows={4}
               value={fenInput}
               onChange={(e) => setFenInput(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onMouseDown={(e) => {
+                // Select the whole FEN on the click that focuses the box, so a
+                // single backspace clears it. Prevent that click's default caret
+                // placement (which would collapse the selection), then focus so
+                // onFocus selects. Once focused, later clicks position the cursor.
+                if (document.activeElement !== e.currentTarget) {
+                  e.preventDefault()
+                  e.currentTarget.focus()
+                }
+              }}
+              placeholder="Paste a FEN here…"
               spellCheck={false}
             />
             <div className="fen-buttons">
               <button type="button" onClick={loadFen}>
                 Load position
               </button>
-              <button type="button" onClick={resetToStart}>
-                Reset to start
-              </button>
               <button
                 type="button"
                 className="analyze-button"
-                onClick={() => analyze(position)}
-                disabled={loading}
+                onClick={() => {
+                  setInfo(null)
+                  analyze(position)
+                }}
+                disabled={loading || !canAnalyze}
               >
                 {loading ? 'Analyzing…' : 'Analyze position'}
               </button>
@@ -223,6 +259,11 @@ function App() {
             {error && (
               <p className="fen-error" role="alert">
                 {error}
+              </p>
+            )}
+            {info && (
+              <p className="fen-info" role="status">
+                {info}
               </p>
             )}
           </div>

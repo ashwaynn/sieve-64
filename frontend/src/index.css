@@ -8,6 +8,21 @@
   --accent: #23a33f;
   --accent-bg: rgba(35, 163, 63, 0.12);
   --accent-border: rgba(35, 163, 63, 0.5);
+  --info: #2f6fed;
+  /* Raised-button surface: a saturated green gradient, a soft top edge, and a
+     gentle drop shadow. Analyze uses a slightly brighter green so the primary
+     action still leads. Light mode gets the brighter green + black text + a light
+     emboss; dark mode gets the deeper green + white text. */
+  --btn-top: #72e691;
+  --btn-bot: #63de85;
+  --btn-edge: rgba(255, 255, 255, 0.18);
+  --btn-border: #57d67c;
+  --btn-shadow: 0 1px 1px rgba(0, 0, 0, 0.07);
+  --btn-text: #101014;
+  --btn-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+  --btn-accent-top: #82f2a3;
+  --btn-accent-bot: #6ae08c;
+  --btn-accent-border: #5bd47e;
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
@@ -44,6 +59,17 @@
     --accent: #58e37e;
     --accent-bg: rgba(88, 227, 126, 0.16);
     --accent-border: rgba(88, 227, 126, 0.5);
+    --info: #7aa2ff;
+    --btn-top: #30b350;
+    --btn-bot: #24a041;
+    --btn-edge: rgba(255, 255, 255, 0.25);
+    --btn-border: #20913a;
+    --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 6px rgba(0, 0, 0, 0.35);
+    --btn-text: #fff;
+    --btn-text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+    --btn-accent-top: #42d365;
+    --btn-accent-bot: #31b752;
+    --btn-accent-border: #26a545;
     --social-bg: rgba(47, 48, 58, 0.5);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
@@ -61,6 +87,17 @@
   --accent: #58e37e;
   --accent-bg: rgba(88, 227, 126, 0.16);
   --accent-border: rgba(88, 227, 126, 0.5);
+  --info: #7aa2ff;
+  --btn-top: #30b350;
+  --btn-bot: #24a041;
+  --btn-edge: rgba(255, 255, 255, 0.25);
+  --btn-border: #20913a;
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 6px rgba(0, 0, 0, 0.35);
+  --btn-text: #fff;
+  --btn-text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+  --btn-accent-top: #42d365;
+  --btn-accent-bot: #31b752;
+  --btn-accent-border: #26a545;
   --social-bg: rgba(47, 48, 58, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
