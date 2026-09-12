@@ -20,13 +20,18 @@ async fn pipeline_start_position_assembles_response() {
         .await
         .expect("engine should spawn, handshake, and configure");
 
-    let response = run_analysis(
-        &mut engine,
-        &MockProvider,
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    )
-    .await
-    .expect("pipeline should produce an analysis");
+    let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    // The handler runs the engine under the lock, then hands the lines to
+    // run_analysis; mirror that split here so the test drives the real wiring.
+    let lines = engine
+        .analyze(fen)
+        .await
+        .expect("engine should search the position");
+
+    let response = run_analysis(lines, &MockProvider, fen)
+        .await
+        .expect("pipeline should produce an analysis");
 
     // MultiPV=3 → three lines; response arrays are parallel-indexed by line.
     assert_eq!(response.moves.len(), 3, "expected three lines of moves");

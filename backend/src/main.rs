@@ -71,8 +71,15 @@ async fn analyze(
         return Err(AppError::bad_request("invalid FEN"));
     }
 
-    let mut engine = state.engine.lock().await;
-    let response = run_analysis(&mut engine, state.provider.as_ref(), &request.fen).await?;
+    // Hold the engine lock only for the search. The inner scope drops the guard as
+    // soon as the lines are in hand, so the Claude call inside run_analysis runs
+    // lock-free and another request can use the engine while this one waits on the
+    // LLM.
+    let lines = {
+        let mut engine = state.engine.lock().await;
+        engine.analyze(&request.fen).await?
+    };
+    let response = run_analysis(lines, state.provider.as_ref(), &request.fen).await?;
     Ok(Json(response))
 }
 
