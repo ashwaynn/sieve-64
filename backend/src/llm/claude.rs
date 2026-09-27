@@ -22,7 +22,7 @@ const ANTHROPIC_VERSION: &str = "2023-06-01";
 const MAX_TOKENS: u32 = 2000;
 /// Bounds a hung call. A valid response arrives in a few seconds; this only fires
 /// on a stuck request, failing cleanly instead of blocking the analysis forever.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(50);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// A Claude-backed provider. Holds a reused HTTP client plus the API key and model
 /// string — both from configuration (env), never hardcoded.
