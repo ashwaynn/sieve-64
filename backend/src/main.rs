@@ -8,14 +8,17 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use axum::extract::State;
+use anyhow::Context;
+use axum::extract::{Request, State};
 use axum::http::StatusCode;
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::Deserialize;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
+use tokio::time::{timeout, Duration};
 
 use sieve_64::analysis::run_analysis;
 use sieve_64::chess_engine::Engine;
@@ -29,6 +32,8 @@ use sieve_64::notation::validate_fen;
 #[derive(Clone)]
 struct AppState {
     engine: Arc<Mutex<Engine>>,
+    /// The engine binary path, kept so a wedged engine can be respawned in place.
+    engine_path: Arc<Path>,
     provider: Arc<ClaudeProvider>,
 }
 
@@ -38,19 +43,45 @@ struct AnalyzeRequest {
     fen: String,
 }
 
+/// The only `Host` values a legitimate request can carry: the server binds to
+/// loopback, so it is always addressed as one of these. Rejecting anything else
+/// defeats DNS rebinding — a browser attacker can make a site resolve to the
+/// loopback IP, but cannot forge the `Host` header (it is a forbidden header for
+/// page scripts), so its request still names the attacker's domain and is refused.
+const ALLOWED_HOSTS: [&str; 2] = ["127.0.0.1:8080", "localhost:8080"];
+
+/// Ceiling on one engine search. A `go depth 20` on a validated FEN returns well
+/// within this; the timeout only fires if the engine wedges, so we treat firing as
+/// "the engine is broken" and respawn it.
+const ENGINE_TIMEOUT: Duration = Duration::from_secs(60);
+
+async fn require_local_host(req: Request, next: Next) -> Response {
+    let host = req
+        .headers()
+        .get(axum::http::header::HOST)
+        .and_then(|value| value.to_str().ok());
+    match host {
+        Some(host) if ALLOWED_HOSTS.contains(&host) => next.run(req).await,
+        _ => (StatusCode::FORBIDDEN, "forbidden").into_response(),
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
-    let engine = Engine::spawn(Path::new(&config.engine_path)).await?;
+    let engine_path: Arc<Path> = Arc::from(Path::new(&config.engine_path));
+    let engine = Engine::spawn(&engine_path).await?;
     let provider = ClaudeProvider::new(config.api_key, config.model)?;
 
     let state = AppState {
         engine: Arc::new(Mutex::new(engine)),
+        engine_path,
         provider: Arc::new(provider),
     };
 
     let app = Router::new()
         .route("/analyze", post(analyze))
+        .layer(middleware::from_fn(require_local_host))
         .with_state(state);
 
     let listener = TcpListener::bind("127.0.0.1:8080").await?;
@@ -77,7 +108,23 @@ async fn analyze(
     // LLM.
     let lines = {
         let mut engine = state.engine.lock().await;
-        engine.analyze(&request.fen).await?
+        match timeout(ENGINE_TIMEOUT, engine.analyze(&request.fen)).await {
+            // Search finished in time: propagate its result (a genuine engine error
+            // still becomes a 500 via `?`).
+            Ok(result) => result?,
+            // Timed out: the engine is wedged. Discard it and spawn a fresh one in
+            // place so the server self-heals, then fail just this request (504).
+            Err(_elapsed) => {
+                engine.kill().await.ok();
+                *engine = Engine::spawn(&state.engine_path)
+                    .await
+                    .context("failed to respawn engine after a timeout")?;
+                return Err(AppError {
+                    status: StatusCode::GATEWAY_TIMEOUT,
+                    message: "engine analysis timed out".to_string(),
+                });
+            }
+        }
     };
     let response = run_analysis(lines, state.provider.as_ref(), &request.fen).await?;
     Ok(Json(response))
@@ -101,9 +148,14 @@ impl AppError {
 
 impl From<anyhow::Error> for AppError {
     fn from(err: anyhow::Error) -> Self {
+        // Log the full error chain server-side (stderr) for the developer; return
+        // only a generic message to the client, so internal detail (upstream API
+        // errors, raw model output) never leaks over HTTP. `{err:#}` prints the
+        // whole `anyhow` context chain.
+        eprintln!("[/analyze] internal error: {err:#}");
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: err.to_string(),
+            message: "internal error during analysis".to_string(),
         }
     }
 }

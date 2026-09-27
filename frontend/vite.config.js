@@ -6,7 +6,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/analyze': 'http://localhost:8080',
+      // changeOrigin rewrites the forwarded Host to the target (localhost:8080),
+      // matching the backend's Host allowlist (its DNS-rebinding guard).
+      '/analyze': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
     },
   },
 })

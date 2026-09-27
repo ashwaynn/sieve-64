@@ -67,6 +67,16 @@ impl Engine {
     /// Takes `self` by value: shutting down consumes the engine, so it cannot be
     /// used afterwards.
     pub async fn shutdown(mut self) -> anyhow::Result<()> {
+        self.kill().await
+    }
+
+    /// Force-kill and reap the engine process, without consuming `self`.
+    ///
+    /// Unlike [`shutdown`](Self::shutdown), takes `&mut self` so a caller holding
+    /// the engine (e.g. behind a lock) can discard a wedged process and replace it
+    /// in place with a freshly spawned one. `kill` sends SIGKILL, which the kernel
+    /// enforces even on an unresponsive process.
+    pub async fn kill(&mut self) -> anyhow::Result<()> {
         self.child
             .kill()
             .await
