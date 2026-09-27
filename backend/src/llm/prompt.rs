@@ -57,7 +57,7 @@ fn format_score(score: Score, to_move: Color) -> String {
             format!("{pawns:+.2}")
         }
         Score::Mate(n) if n >= 0 => format!("White delivers checkmate in {n}"),
-        Score::Mate(n) => format!("Black delivers checkmate in {}", -n),
+        Score::Mate(n) => format!("Black delivers checkmate in {}", n.saturating_neg()),
     }
 }
 

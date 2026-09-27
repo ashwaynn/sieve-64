@@ -38,8 +38,11 @@ impl Score {
             self
         } else {
             match self {
-                Score::Centipawns(cp) => Score::Centipawns(-cp),
-                Score::Mate(n) => Score::Mate(-n),
+                // saturating_neg guards the one overflow edge — negating i32::MIN,
+                // which would panic (debug) or wrap (release). A real engine never
+                // emits such a score, but the guard is free (branchless).
+                Score::Centipawns(cp) => Score::Centipawns(cp.saturating_neg()),
+                Score::Mate(n) => Score::Mate(n.saturating_neg()),
             }
         }
     }
@@ -159,6 +162,18 @@ mod tests {
         // Black to move: sign flips, so `+` always means White is better.
         assert_eq!(Score::Centipawns(30).white_pov(false), Score::Centipawns(-30));
         assert_eq!(Score::Mate(5).white_pov(false), Score::Mate(-5));
+    }
+
+    #[test]
+    fn white_pov_saturates_on_i32_min() {
+        // The only negation-overflow edge: negating i32::MIN. saturating_neg clamps
+        // to i32::MAX instead of panicking (debug) / wrapping (release). A real
+        // engine never emits this; the test documents the deliberate guard.
+        assert_eq!(
+            Score::Centipawns(i32::MIN).white_pov(false),
+            Score::Centipawns(i32::MAX)
+        );
+        assert_eq!(Score::Mate(i32::MIN).white_pov(false), Score::Mate(i32::MAX));
     }
 
     #[test]

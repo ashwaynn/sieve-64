@@ -79,6 +79,6 @@ fn eval_tag(score: Score, white_to_move: bool) -> String {
     match score.white_pov(white_to_move) {
         Score::Centipawns(cp) => format!("{:+.2}", f64::from(cp) / 100.0),
         Score::Mate(n) if n >= 0 => format!("White M{n}"),
-        Score::Mate(n) => format!("Black M{}", -n),
+        Score::Mate(n) => format!("Black M{}", n.saturating_neg()),
     }
 }
