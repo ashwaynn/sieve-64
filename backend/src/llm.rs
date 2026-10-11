@@ -5,8 +5,11 @@
 //! request/response types they move.
 
 pub mod claude;
+pub mod google;
 pub mod mock;
+pub mod openai;
 pub mod prompt;
+pub mod provider;
 
 use std::future::Future;
 
@@ -47,9 +50,38 @@ pub struct RequestLine {
 /// converted deterministically; see [`AnalysisResponse`]). `line_explanations`
 /// holds one entry per engine line, in the same order as the lines given.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LlmExplanation {
     pub summary: String,
     pub line_explanations: Vec<String>,
+}
+
+impl LlmExplanation {
+    /// The pipeline invariant: a non-empty summary and exactly one non-empty
+    /// explanation per engine line. Native structured output (or the prompt) makes
+    /// the JSON *well-formed*; this makes it the *right shape* for the specific lines
+    /// being explained — a domain check no provider schema can express. Run centrally
+    /// (in `run_analysis`) before the prose is zipped with the engine-derived moves.
+    pub fn validate(&self, expected_lines: usize) -> anyhow::Result<()> {
+        if self.summary.trim().is_empty() {
+            anyhow::bail!("provider returned an empty summary");
+        }
+        if self.line_explanations.len() != expected_lines {
+            anyhow::bail!(
+                "provider returned {} explanations for {} lines",
+                self.line_explanations.len(),
+                expected_lines
+            );
+        }
+        if let Some(i) = self
+            .line_explanations
+            .iter()
+            .position(|explanation| explanation.trim().is_empty())
+        {
+            anyhow::bail!("provider returned an empty explanation for line {}", i + 1);
+        }
+        Ok(())
+    }
 }
 
 /// The final analysis sent to the frontend: the LLM's prose combined with

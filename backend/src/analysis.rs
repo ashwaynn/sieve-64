@@ -48,15 +48,9 @@ pub async fn run_analysis(
 
     let explanation = provider.analyze(request).await?;
 
-    // The provider must return exactly one explanation per line; a mismatch means
-    // a malformed response, caught here rather than shipped to the frontend.
-    if explanation.line_explanations.len() != moves.len() {
-        anyhow::bail!(
-            "provider returned {} explanations for {} lines",
-            explanation.line_explanations.len(),
-            moves.len()
-        );
-    }
+    // Validate the pipeline invariant centrally, before zipping the prose with the
+    // engine-derived moves (one non-empty explanation per line + a non-empty summary).
+    explanation.validate(moves.len())?;
 
     // Each line's eval as a compact, White-POV display tag for the frontend.
     let evals: Vec<String> = lines
