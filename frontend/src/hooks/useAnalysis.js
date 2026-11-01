@@ -11,7 +11,7 @@ export function useAnalysis() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  const analyze = useCallback(async (fen) => {
+  const analyze = useCallback(async (fen, provider, model) => {
     setLoading(true)
     setError(null)
     setData(null)
@@ -22,7 +22,7 @@ export function useAnalysis() {
       const res = await fetch('/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fen }),
+        body: JSON.stringify({ fen, provider, model }),
       })
       if (!res.ok) {
         // Backend errors are plain text, not JSON (400 = bad FEN, 500 = pipeline

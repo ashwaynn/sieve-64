@@ -368,6 +368,7 @@
 /* Collapsed: hide the editor + buttons, and shrink the strip to just the toggle
    (label hidden) so the board's flex column reclaims the freed width. */
 .fen-controls.collapsed .fen-input,
+.fen-controls.collapsed .provider-field,
 .fen-controls.collapsed .fen-buttons,
 .fen-controls.collapsed .fen-error,
 .fen-controls.collapsed .fen-info {
@@ -393,6 +394,57 @@
   background: var(--code-bg);
   color: var(--text-h);
   resize: vertical;
+}
+
+/* The provider selector reads as a sibling of the FEN field: same border, radius,
+   background and mono face, so it sits naturally in the setup column. */
+.provider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.provider-select {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  font-size: 17px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.provider-select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.provider-field-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+/* Soft accent pill naming the configured default model. Truncates with an ellipsis
+   rather than widening the fixed-width setup column; full value shown on hover. */
+.default-chip {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 2px 11px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fen-buttons {

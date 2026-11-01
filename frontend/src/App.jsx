@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { Chess, validateFen } from 'chess.js'
 import { useAnalysis } from './hooks/useAnalysis'
+import { useProviders } from './hooks/useProviders'
 import { Analysis } from './components/Analysis'
 import './App.css'
 
@@ -49,6 +50,48 @@ function App() {
 
   const { data, analyzedFen, error: analysisError, loading, analyze } =
     useAnalysis()
+
+  // Available backends, fetched from the server. `selection` is the chosen
+  // "provider:model" value ('' = nothing picked yet).
+  const {
+    providers,
+    defaultSelection,
+    loading: providersLoading,
+    error: providersError,
+  } = useProviders()
+  const [selection, setSelection] = useState('')
+
+  // Float the default's provider group to the top, so the pre-selected option
+  // leads the list (without mutating the fetched array).
+  const orderedProviders = useMemo(() => {
+    if (!defaultSelection) return providers
+    const i = providers.findIndex((g) => g.id === defaultSelection.provider)
+    if (i <= 0) return providers
+    const copy = providers.slice()
+    const [group] = copy.splice(i, 1)
+    copy.unshift(group)
+    return copy
+  }, [providers, defaultSelection])
+
+  const totalCombos = useMemo(
+    () => providers.reduce((n, g) => n + g.models.length, 0),
+    [providers],
+  )
+
+  // Pick the initial selection once providers load: the configured default if any,
+  // else the only combo when there's exactly one, else nothing — forcing the user
+  // to choose when the choice is real (2+ combos, no default).
+  useEffect(() => {
+    if (providers.length === 0) return
+    if (defaultSelection) {
+      setSelection(`${defaultSelection.provider}:${defaultSelection.model}`)
+    } else if (totalCombos === 1) {
+      const only = providers.find((g) => g.models.length > 0)
+      setSelection(`${only.id}:${only.models[0]}`)
+    } else {
+      setSelection('')
+    }
+  }, [providers, defaultSelection, totalCombos])
 
   // Navigation state. `selectedLine` drives which line's prose shows and which
   // line the moves/arrows walk (default 0 = Line 1). `moveIndex` is how far into
@@ -181,7 +224,8 @@ function App() {
   // Analyze is meaningful only for a successfully loaded position that hasn't
   // already been analyzed (analyzedFen holds the last analyzed FEN). A failed load
   // clears positionReady; a fresh valid load sets it again.
-  const canAnalyze = positionReady && position !== analyzedFen
+  const canAnalyze =
+    positionReady && position !== analyzedFen && selection !== ''
 
   return (
     <main className="app">
@@ -240,6 +284,51 @@ function App() {
               placeholder="Paste a FEN here…"
               spellCheck={false}
             />
+            <div className="provider-field">
+              <div className="provider-field-head">
+                <label htmlFor="provider">Analyzed by</label>
+                {defaultSelection && (
+                  <span
+                    className="default-chip"
+                    title={`Default model: ${defaultSelection.model}`}
+                  >
+                    Default · {defaultSelection.model}
+                  </span>
+                )}
+              </div>
+              <select
+                id="provider"
+                className="provider-select"
+                value={selection}
+                onChange={(e) => setSelection(e.target.value)}
+                disabled={
+                  providersLoading || !!providersError || totalCombos === 0
+                }
+              >
+                {selection === '' && (
+                  <option value="" disabled>
+                    {providersLoading ? 'Loading models…' : 'Choose a model…'}
+                  </option>
+                )}
+                {orderedProviders.map((group) => (
+                  <optgroup key={group.id} label={group.name}>
+                    {group.models.map((model) => (
+                      <option
+                        key={`${group.id}:${model}`}
+                        value={`${group.id}:${model}`}
+                      >
+                        {model}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              {providersError && (
+                <p className="fen-error" role="alert">
+                  Couldn’t load models: {providersError}
+                </p>
+              )}
+            </div>
             <div className="fen-buttons">
               <button type="button" onClick={loadFen}>
                 Load position
@@ -249,7 +338,12 @@ function App() {
                 className="analyze-button"
                 onClick={() => {
                   setInfo(null)
-                  analyze(position)
+                  // selection is "provider:model"; the provider id has no colon,
+                  // so split at the first one (a model id may contain others).
+                  const sep = selection.indexOf(':')
+                  const provider = selection.slice(0, sep)
+                  const model = selection.slice(sep + 1)
+                  analyze(position, provider, model)
                 }}
                 disabled={loading || !canAnalyze}
               >
