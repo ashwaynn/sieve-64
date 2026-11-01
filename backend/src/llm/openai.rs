@@ -7,8 +7,6 @@
 //! schema**, and reasoning runs at a bounded **medium** effort. The OpenAI wire
 //! types live only here and never leak past this module; callers see only the trait.
 
-use std::time::Duration;
-
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -25,12 +23,8 @@ const MAX_OUTPUT_TOKENS: u32 = 16000;
 /// Reasoning effort. `medium` keeps latency and cost bounded while still reasoning —
 /// the engine already computed the lines; the model only explains them.
 const REASONING_EFFORT: &str = "medium";
-/// Bounds a hung call. A valid response arrives in a few seconds; this only fires on
-/// a stuck request, failing cleanly instead of blocking the analysis forever.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
-
-/// An OpenAI-backed provider. Holds a reused HTTP client plus the API key and model
-/// string — both from configuration (env), never hardcoded.
+/// An OpenAI-backed provider. Holds a clone of the shared HTTP client plus the API
+/// key and model string — both from configuration (env), never hardcoded.
 pub struct OpenAiProvider {
     client: reqwest::Client,
     api_key: String,
@@ -38,18 +32,15 @@ pub struct OpenAiProvider {
 }
 
 impl OpenAiProvider {
-    /// Build the provider. The `reqwest::Client` is constructed once and reused
-    /// (connection pooling) with a request timeout applied to every call.
-    pub fn new(api_key: String, model: String) -> anyhow::Result<Self> {
-        let client = reqwest::Client::builder()
-            .timeout(REQUEST_TIMEOUT)
-            .build()
-            .context("failed to build the HTTP client")?;
-        Ok(Self {
+    /// Build the provider over a shared [`reqwest::Client`] — one connection pool is
+    /// reused across every provider and model (the client is built once in `main`).
+    /// The API key and model are configuration (env), never hardcoded.
+    pub fn new(client: reqwest::Client, api_key: String, model: String) -> Self {
+        Self {
             client,
             api_key,
             model,
-        })
+        }
     }
 }
 

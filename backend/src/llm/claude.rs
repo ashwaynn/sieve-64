@@ -6,8 +6,6 @@
 //! (`AnthropicRequest`/`AnthropicResponse`/…) are the vendor envelope — they live
 //! only here and never leak past this module; callers see only the trait.
 
-use std::time::Duration;
-
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
@@ -20,12 +18,8 @@ const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// line + a short summary), so this is generous headroom, not a target — the
 /// prompt's verbosity budget controls actual length. See `prompt::SYSTEM_PROMPT`.
 const MAX_TOKENS: u32 = 2000;
-/// Bounds a hung call. A valid response arrives in a few seconds; this only fires
-/// on a stuck request, failing cleanly instead of blocking the analysis forever.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
-
-/// A Claude-backed provider. Holds a reused HTTP client plus the API key and model
-/// string — both from configuration (env), never hardcoded.
+/// A Claude-backed provider. Holds a clone of the shared HTTP client plus the API
+/// key and model string — both from configuration (env), never hardcoded.
 pub struct ClaudeProvider {
     client: reqwest::Client,
     api_key: String,
@@ -33,18 +27,15 @@ pub struct ClaudeProvider {
 }
 
 impl ClaudeProvider {
-    /// Build the provider. The `reqwest::Client` is constructed once and reused
-    /// (connection pooling) with a request timeout applied to every call.
-    pub fn new(api_key: String, model: String) -> anyhow::Result<Self> {
-        let client = reqwest::Client::builder()
-            .timeout(REQUEST_TIMEOUT)
-            .build()
-            .context("failed to build the HTTP client")?;
-        Ok(Self {
+    /// Build the provider over a shared [`reqwest::Client`] — one connection pool is
+    /// reused across every provider and model (the client is built once in `main`).
+    /// The API key and model are configuration (env), never hardcoded.
+    pub fn new(client: reqwest::Client, api_key: String, model: String) -> Self {
+        Self {
             client,
             api_key,
             model,
-        })
+        }
     }
 }
 
