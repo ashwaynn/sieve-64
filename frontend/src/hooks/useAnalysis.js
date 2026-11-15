@@ -8,6 +8,10 @@ export function useAnalysis() {
   // The FEN that produced `data`, kept in lockstep with it: move navigation
   // replays each line's SAN from here, not from the (possibly edited) live board.
   const [analyzedFen, setAnalyzedFen] = useState(null)
+  // The "provider:model" that produced `data`, tracked alongside `analyzedFen` so
+  // the UI can re-enable Analyze when the model changes even though the position
+  // (and thus the FEN) hasn't — running the same position through another model.
+  const [analyzedSelection, setAnalyzedSelection] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
 
@@ -16,6 +20,7 @@ export function useAnalysis() {
     setError(null)
     setData(null)
     setAnalyzedFen(null)
+    setAnalyzedSelection(null)
     try {
       // Relative path: same origin as the page, so the Vite dev proxy forwards
       // it to the backend (localhost:8080) with no CORS involved.
@@ -32,6 +37,7 @@ export function useAnalysis() {
       }
       setData(await res.json())
       setAnalyzedFen(fen)
+      setAnalyzedSelection(`${provider}:${model}`)
     } catch (err) {
       setError(err.message ?? 'Analysis failed')
     } finally {
@@ -39,5 +45,5 @@ export function useAnalysis() {
     }
   }, [])
 
-  return { data, analyzedFen, error, loading, analyze }
+  return { data, analyzedFen, analyzedSelection, error, loading, analyze }
 }

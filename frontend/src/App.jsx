@@ -48,8 +48,14 @@ function App() {
   const toggleTheme = () =>
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
 
-  const { data, analyzedFen, error: analysisError, loading, analyze } =
-    useAnalysis()
+  const {
+    data,
+    analyzedFen,
+    analyzedSelection,
+    error: analysisError,
+    loading,
+    analyze,
+  } = useAnalysis()
 
   // Available backends, fetched from the server. `selection` is the chosen
   // "provider:model" value ('' = nothing picked yet).
@@ -221,11 +227,29 @@ function App() {
     setPosition(fen)
   }
 
-  // Analyze is meaningful only for a successfully loaded position that hasn't
-  // already been analyzed (analyzedFen holds the last analyzed FEN). A failed load
-  // clears positionReady; a fresh valid load sets it again.
+  // Analyze is meaningful only for a successfully loaded position with a model
+  // picked, and only when the (position, model) pair differs from the one that
+  // produced the current result — so changing the model re-enables Analyze for the
+  // same position (e.g. comparing providers), while an unchanged pair stays
+  // disabled. A failed load clears positionReady; a fresh valid load sets it again.
   const canAnalyze =
-    positionReady && position !== analyzedFen && selection !== ''
+    positionReady &&
+    selection !== '' &&
+    (position !== analyzedFen || selection !== analyzedSelection)
+
+  // When the on-screen result already came from the current position *and* model,
+  // Analyze is disabled on purpose — say so plainly (and name the model) rather
+  // than leaving the user to click "Load position" and meet its unrelated
+  // "already loaded" note. The model label is the part of "provider:model" after
+  // the first colon (a model id may itself contain colons).
+  const alreadyAnalyzedBySelected =
+    !!data &&
+    selection !== '' &&
+    position === analyzedFen &&
+    selection === analyzedSelection
+  const analyzedModelLabel = analyzedSelection
+    ? analyzedSelection.slice(analyzedSelection.indexOf(':') + 1)
+    : ''
 
   return (
     <main className="app">
@@ -300,7 +324,13 @@ function App() {
                 id="provider"
                 className="provider-select"
                 value={selection}
-                onChange={(e) => setSelection(e.target.value)}
+                onChange={(e) => {
+                  setSelection(e.target.value)
+                  // Drop any stale "already loaded" note from a prior Load click so
+                  // it can't linger across a model change and read as the reason
+                  // Analyze is enabled/disabled.
+                  setInfo(null)
+                }}
                 disabled={
                   providersLoading || !!providersError || totalCombos === 0
                 }
@@ -358,6 +388,12 @@ function App() {
             {info && (
               <p className="fen-info" role="status">
                 {info}
+              </p>
+            )}
+            {!error && !info && alreadyAnalyzedBySelected && (
+              <p className="fen-info" role="status">
+                The analysis shown is already {analyzedModelLabel}’s take on this
+                position.
               </p>
             )}
           </div>
